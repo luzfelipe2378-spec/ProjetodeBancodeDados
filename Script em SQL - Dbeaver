@@ -1,45 +1,78 @@
+CREATE SCHEMA public AUTHORIZATION postgres;
+
+
 CREATE TABLE public.lancamento (
-	descricao varchar NOT NULL,
+	descricao varchar NULL,
 	categoria varchar NOT NULL,
 	formadepagamento varchar NOT NULL,
 	"data" date NOT NULL,
 	valor numeric NOT NULL,
 	CONSTRAINT lancamento_pk PRIMARY KEY (categoria)
-);
+)
+
+
+CREATE TABLE public.receita (
+	valor numeric NOT NULL,
+	categoria varchar NOT NULL,
+	"data" date NOT NULL,
+	descricao varchar NULL,
+	formadepagamento varchar NOT NULL,
+	CONSTRAINT receita_pk PRIMARY KEY (categoria),
+	CONSTRAINT receita_lancamento_fk FOREIGN KEY (categoria) REFERENCES public.lancamento(categoria)
+)
+
 
 CREATE TABLE public.despesa (
 	valor numeric NOT NULL,
 	categoria varchar NOT NULL,
-	"Data" date NOT NULL,
-	descricao varchar NOT NULL,
-	forma_de_pagamento varchar NOT NULL,
+	"data" date NOT NULL,
+	descricao varchar NULL,
+	formadepagamento varchar NOT NULL,
 	CONSTRAINT despesa_pk PRIMARY KEY (categoria),
 	CONSTRAINT despesa_lancamento_fk FOREIGN KEY (categoria) REFERENCES public.lancamento(categoria)
-);
+)
 
 
-CREATE TABLE public.receita (
-	descricao varchar NOT NULL,
-	categoria varchar NOT NULL,
-	formadepagamento varchar NOT NULL,
-	"data" date NOT NULL,
-	valor numeric NOT null,
-	CONSTRAINT receita_pk PRIMARY KEY (descricao)
-);
+CREATE TABLE public.categoria_receita (
+	nome varchar NOT NULL,
+	tipo varchar NOT NULL,
+	descricao varchar NULL,
+)
+
 
 CREATE TABLE public.categoria_despesa (
 	nome varchar NOT NULL,
 	tipo varchar NOT NULL,
 	descricao varchar NULL,
 	limite_mensal varchar NOT NULL,
-	CONSTRAINT categoria_despesa_pk PRIMARY KEY (tipo),
-	CONSTRAINT categoria_despesa_despesa_fk FOREIGN KEY (tipo) REFERENCES public.despesa(categoria)
-);
+)
 
-CREATE TABLE public.categoria_receita (
-	nome varchar NOT NULL,
-	tipo varchar NOT NULL,
-	descricao varchar NULL,
-	CONSTRAINT categoria_receita_pk PRIMARY KEY (tipo),
-	CONSTRAINT categoria_receita_receita_fk FOREIGN KEY (tipo) REFERENCES public.receita(categoria)
-);
+
+CREATE OR REPLACE FUNCTION gerenciar()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.categoria = 'Receita' THEN
+        -- Tenta inserir na tabela receita; se já existir, não faz nada
+        INSERT INTO receita (valor, categoria, "data", descricao, formadepagamento) 
+        VALUES (NEW.valor, NEW.categoria, NEW."data", NEW.descricao, NEW.formadepagamento)
+        ON CONFLICT DO NOTHING;
+    
+    ELSIF NEW.categoria = 'Despesa' THEN
+        -- Tenta inserir na tabela despesa; se já existir, não faz nada
+        INSERT INTO despesa (valor, categoria, "data", descricao, formadepagamento) 
+        VALUES (NEW.valor, NEW.categoria, NEW."data", NEW.descricao, NEW.formadepagamento)
+        ON CONFLICT DO NOTHING;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_gerenciar
+AFTER INSERT ON lancamento
+FOR EACH ROW
+EXECUTE FUNCTION gerenciar();
+
+
+
+
